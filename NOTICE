@@ -1,0 +1,5 @@
+okcassette
+Copyright 2026 Lu Labs (happyx94)
+
+Licensed under the Apache License, Version 2.0. The tape modes and matcher ideas follow
+Airbnb's OkReplay (https://github.com/airbnb/okreplay, Apache-2.0); no OkReplay code is included.

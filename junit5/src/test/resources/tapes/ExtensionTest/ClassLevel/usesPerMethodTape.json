@@ -1,0 +1,21 @@
+{
+  "okcassette": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/ping",
+        "headers": []
+      },
+      "response": {
+        "code": 200,
+        "message": "OK",
+        "protocol": "http/1.1",
+        "headers": [
+          "Content-Type: text/plain"
+        ],
+        "body": "per-method"
+      }
+    }
+  ]
+}
