@@ -63,7 +63,9 @@ public class OkCassette private constructor(builder: Builder) : Interceptor {
         session?.let { throw IllegalStateException("Tape '${it.name}' is still inserted; eject() it first") }
         requireValidName(name)
         val resolved = resolveMode(mode)
-        val text = if (resolved == Mode.PASSTHROUGH) null else storage.read(name)
+        // RECORD starts from an empty tape, so the old file isn't read. That way a tape that no longer parses
+        // (a merge conflict, a bad hand edit) can still be recorded over.
+        val text = if (resolved == Mode.PASSTHROUGH || resolved == Mode.RECORD) null else storage.read(name)
         val interactions = try {
             text?.let { TapeCodec.decode(it) } ?: ArrayList()
         } catch (e: IllegalArgumentException) {
@@ -135,8 +137,21 @@ public class OkCassette private constructor(builder: Builder) : Interceptor {
         var tapeResponse = TapeResponse(response.code, response.message, response.protocol, response.headers, bytes)
         tapeResponse = tapeResponse.copy(headers = redactHeaders(tapeResponse.headers))
         for (filter in responseFilters) tapeResponse = filter.filter(tapeResponse)
+        tapeResponse = fixContentLength(tapeResponse, bytes.size)
         session.record(Interaction(tapeRequest, tapeResponse))
         return response.newBuilder().body(bytes.toResponseBody(contentType)).build()
+    }
+
+    /**
+     * A response filter that changed the body leaves a stale Content-Length. Update it to the tape's body size, but
+     * only while it still states the original size, so a length the filter set itself is kept.
+     */
+    private fun fixContentLength(response: TapeResponse, originalSize: Int): TapeResponse {
+        val size = response.body.size
+        if (size == originalSize) return response
+        val values = response.headers.values("Content-Length")
+        if (values.isEmpty() || values.any { it.trim() != originalSize.toString() }) return response
+        return response.copy(headers = response.headers.newBuilder().set("Content-Length", size.toString()).build())
     }
 
     private fun replay(recorded: TapeResponse, request: Request): Response {

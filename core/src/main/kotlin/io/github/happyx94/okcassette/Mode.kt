@@ -8,7 +8,10 @@ public enum class Mode {
      */
     DEFAULT,
 
-    /** Send every request to the network and write the tape from scratch. Existing interactions are dropped. */
+    /**
+     * Send every request to the network and write the tape from scratch. The existing tape isn't read, so one that
+     * no longer parses can be recorded over. The file is replaced on the first request.
+     */
     RECORD,
 
     /** Never touch the network. Requests without a matching interaction fail with [NoMatchException]. */

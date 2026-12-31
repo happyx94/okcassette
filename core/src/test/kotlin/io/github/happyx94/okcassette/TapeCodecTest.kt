@@ -55,6 +55,12 @@ class TapeCodecTest {
     }
 
     @Test
+    fun ignoresByteOrderMark() {
+        val text = "\uFEFF" + TapeCodec.encode(emptyList())
+        assertEquals(0, TapeCodec.decode(text).size)
+    }
+
+    @Test
     fun rejectsUnknownVersion() {
         val e = assertThrows<IllegalArgumentException> { TapeCodec.decode("{\"okcassette\": 2, \"interactions\": []}") }
         assertEquals(true, e.message!!.contains("version"), e.message)

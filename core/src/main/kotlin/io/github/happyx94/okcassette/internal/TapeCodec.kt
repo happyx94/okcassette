@@ -37,7 +37,9 @@ internal object TapeCodec {
         )
 
     fun decode(text: String): MutableList<Interaction> {
-        val root = Json.parse(text) as? Map<*, *> ?: throw IllegalArgumentException("Tape root must be an object")
+        // Some editors save UTF-8 with a byte order mark; it isn't part of the JSON.
+        val root = Json.parse(text.removePrefix("\uFEFF")) as? Map<*, *>
+            ?: throw IllegalArgumentException("Tape root must be an object")
         val version = (root["okcassette"] as? Long)?.toInt()
         require(version == VERSION) { "Unsupported tape version ${root["okcassette"]}; expected \"okcassette\": $VERSION" }
         val list = root["interactions"] as? List<*> ?: throw IllegalArgumentException("Missing \"interactions\" array")

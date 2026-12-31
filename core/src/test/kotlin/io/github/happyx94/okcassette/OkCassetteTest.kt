@@ -293,13 +293,37 @@ class OkCassetteTest {
         }
         val client = client(cassette)
         cassette.withTape("t", Mode.RECORD) {
-            client.post("/token", "{}").use { assertTrue(it.body.string().contains("abc123")) }
+            client.post("/token", "{}").use {
+                assertEquals("41", it.header("Content-Length"))
+                assertTrue(it.body.string().contains("abc123"))
+            }
         }
         val text = tapeText("t")
         assertFalse(text.contains("abc123"), text)
         cassette.withTape("t", Mode.REPLAY) {
-            client.post("/token", "{}").use { assertEquals("""{"access_token":"x","expires_in":60}""", it.body.string()) }
+            client.post("/token", "{}").use {
+                val body = it.body.string()
+                assertEquals("""{"access_token":"x","expires_in":60}""", body)
+                assertEquals(body.length.toString(), it.header("Content-Length"))
+            }
         }
+    }
+
+    @Test
+    fun contentLengthSetByAFilterIsKept() {
+        server.enqueue(ok("secret-token"))
+        val cassette = cassette {
+            filterResponses { r ->
+                r.copy(
+                    headers = r.headers.newBuilder().set("Content-Length", "1").build(),
+                    body = Buffer().writeUtf8("x").readByteString(),
+                )
+            }
+        }
+        val client = client(cassette)
+        cassette.withTape("t", Mode.RECORD) { client.get("/a").close() }
+        cassette.withTape("t", Mode.REPLAY) { client.get("/a").use { assertEquals("1", it.header("Content-Length")) } }
+        assertTrue(tapeText("t").contains("\"Content-Length: 1\""), tapeText("t"))
     }
 
     @Test
@@ -443,6 +467,24 @@ class OkCassetteTest {
         val before = tapeText("t")
         cassette.withTape("t", Mode.RECORD) { }
         assertEquals(before, tapeText("t"))
+    }
+
+    @Test
+    fun recordReplacesATapeThatNoLongerParses() {
+        File(dir, "t.json").writeText("<<<<<<< HEAD\n{\"okcassette\": 1, \"interactions\": []}\n=======\n")
+        assertThrows<IllegalArgumentException> { cassette().insert("t", Mode.REPLAY) }
+        server.enqueue(ok("fresh"))
+        val cassette = cassette()
+        val client = client(cassette)
+        cassette.withTape("t", Mode.RECORD) { client.get("/a").close() }
+        cassette.withTape("t", Mode.REPLAY) { client.get("/a").use { assertEquals("fresh", it.body.string()) } }
+    }
+
+    @Test
+    fun recordNewStillRejectsATapeThatNoLongerParses() {
+        File(dir, "t.json").writeText("{\"okcassette\": 1, \"interactions\": [")
+        val e = assertThrows<IllegalArgumentException> { cassette().insert("t", Mode.RECORD_NEW) }
+        assertTrue(e.message!!.contains("Can't read tape 't'"), e.message)
     }
 
     @Test
